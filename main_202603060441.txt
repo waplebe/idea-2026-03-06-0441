@@ -1,0 +1,285 @@
+---FILE: README.md
+# Simple Task Manager API
+
+**Description:**
+
+This project provides a simple RESTful API for managing tasks. It allows users to create, read, update, and delete tasks. The frontend provides a basic interface for interacting with the API.
+
+**Why it's useful:**
+
+A task manager is a fundamental tool for productivity. This API provides a foundation for building more complex task management applications or integrating task management functionality into existing systems. It's a good example of a simple, self-contained web service.
+
+**Installation & Setup:**
+
+1.  **Clone the repository:**
+    ```bash
+    git clone https://github.com/your-username/simple-task-manager.git
+    cd simple-task-manager
+    ```
+
+2.  **Set up the backend:**
+    *   Create a `.env` file in the root directory and populate it with the following environment variables:
+        ```
+        DATABASE_URL=sqlite:///tasks.db
+        ```
+    *   Run the backend server:
+        ```bash
+        python app.py
+        ```
+        (or `node server.js` or `go run main.go` depending on the backend language)
+
+3.  **Set up the frontend:**
+    *   Open `index.html` in your web browser.
+
+**API Endpoints:**
+
+*   `GET /tasks`: Retrieves all tasks.
+*   `GET /tasks/{id}`: Retrieves a specific task by ID.
+*   `POST /tasks`: Creates a new task.  Request body should be a JSON object with `title` and `description` fields.
+*   `PUT /tasks/{id}`: Updates an existing task. Request body should be a JSON object with `title` and/or `description` fields.
+*   `DELETE /tasks/{id}`: Deletes a task by ID.
+
+**Example Usage:**
+
+*   **Create a task:**
+    `POST /tasks`
+    Request Body:
+    ```json
+    {
+      "title": "Grocery Shopping",
+      "description": "Buy milk, eggs, and bread"
+    }
+    ```
+    Response:
+    ```json
+    {
+      "id": 1,
+      "title": "Grocery Shopping",
+      "description": "Buy milk, eggs, and bread",
+      "created_at": "2023-10-27T10:00:00Z"
+    }
+    ```
+
+*   **Get all tasks:**
+    `GET /tasks`
+    Response:
+    ```json
+    [
+      {
+        "id": 1,
+        "title": "Grocery Shopping",
+        "description": "Buy milk, eggs, and bread",
+        "created_at": "2023-10-27T10:00:00Z"
+      }
+    ]
+    ```
+
+**Dependencies:**
+
+*   Python 3.7+
+*   Flask (or Node.js/Express, Go/Gin, etc.)
+*   SQLite (or your chosen database)
+
+**License:**
+
+MIT License
+
+---FILE: app.py
+from flask import Flask, jsonify, request
+import sqlite3
+import datetime
+
+app = Flask(__name__)
+
+DATABASE_URL = "sqlite:///tasks.db"
+
+def get_db_connection():
+    conn = sqlite3.connect(DATABASE_URL)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+@app.route('/tasks', methods=['GET'])
+def get_tasks():
+    conn = get_db_connection()
+    tasks = conn.execute('SELECT * FROM tasks').fetchall()
+    conn.close()
+    return jsonify([dict(task) for task in tasks])
+
+@app.route('/tasks/<int:id>', methods=['GET'])
+def get_task(id):
+    conn = get_db_connection()
+    task = conn.execute('SELECT * FROM tasks WHERE id = ?', (id,)).fetchone()
+    conn.close()
+    if task is None:
+        return jsonify({'message': 'Task not found'}), 404
+    return jsonify(dict(task))
+
+@app.route('/tasks', methods=['POST'])
+def create_task():
+    data = request.get_json()
+    title = data.get('title')
+    description = data.get('description')
+
+    if not title:
+        return jsonify({'message': 'Title is required'}), 400
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute('INSERT INTO tasks (title, description, created_at) VALUES (?, ?, datetime("now"))', (title, description))
+    conn.commit()
+    task_id = cursor.lastrowid
+    conn.close()
+
+    return jsonify({'id': task_id, 'title': title, 'description': description, 'created_at': datetime.datetime.now().isoformat()}), 201
+
+@app.route('/tasks/<int:id>', methods=['PUT'])
+def update_task(id):
+    data = request.get_json()
+    title = data.get('title')
+    description = data.get('description')
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute('UPDATE tasks SET title = ?, description = ? WHERE id = ?', (title, description, id))
+    conn.commit()
+    conn.close()
+
+    if cursor.rowcount == 0:
+        return jsonify({'message': 'Task not found'}), 404
+
+    return jsonify({'id': id, 'title': title, 'description': description})
+
+@app.route('/tasks/<int:id>', methods=['DELETE'])
+def delete_task(id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute('DELETE FROM tasks WHERE id = ?', (id,))
+    conn.commit()
+    conn.close()
+
+    if cursor.rowcount == 0:
+        return jsonify({'message': 'Task not found'}), 404
+
+    return jsonify({'message': 'Task deleted'})
+
+if __name__ == '__main__':
+    app.run(debug=True)
+---FILE: index.html
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Task Manager</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <h1>Simple Task Manager</h1>
+
+    <button id="newTaskButton">Add New Task</button>
+
+    <div id="taskList">
+        <!-- Tasks will be displayed here -->
+    </div>
+
+    <script src="scripts.js"></script>
+</body>
+</html>
+---FILE: scripts.js
+document.addEventListener('DOMContentLoaded', function() {
+    const newTaskButton = document.getElementById('newTaskButton');
+    const taskList = document.getElementById('taskList');
+
+    // Fetch tasks from the API
+    fetch('/tasks')
+        .then(response => response.json())
+        .then(tasks => {
+            taskList.innerHTML = ''; // Clear existing tasks
+            tasks.forEach(task => {
+                const taskItem = document.createElement('div');
+                taskItem.innerHTML = `
+                    <h3>${task.title}</h3>
+                    <p>${task.description}</p>
+                `;
+                taskList.appendChild(taskItem);
+            });
+        })
+        .catch(error => console.error('Error fetching tasks:', error));
+
+    // Add new task
+    newTaskButton.addEventListener('click', function() {
+        // Implement adding new task functionality here
+        // This is a placeholder
+        alert('Add new task functionality not implemented yet.');
+    });
+});
+---FILE: styles.css
+body {
+    font-family: sans-serif;
+    margin: 20px;
+}
+
+h1 {
+    text-align: center;
+}
+
+#taskList {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-around;
+}
+
+.task-item {
+    border: 1px solid #ccc;
+    padding: 10px;
+    margin: 10px;
+    width: 300px;
+}
+---FILE: requirements.txt
+flask
+--FILE: .gitignore
+node_modules
+__pycache__
+.env
+---FILE: .env.example
+DATABASE_URL=sqlite:///tasks.db
+---FILE: config.py
+# This file is not strictly required, but provides a more structured way to manage configuration.
+# It's a placeholder for more advanced configuration management.
+
+# In a real application, you'd likely use a library like `python-dotenv` to load
+# environment variables from a .env file.
+
+# This example demonstrates a simple configuration dictionary.
+# In a production environment, you'd likely load this from a file.
+
+# Example configuration
+config = {
+    'database_url': 'sqlite:///tasks.db',
+    'debug': True,  # Set to False in production
+    'api_key': 'your_api_key'  # Replace with a real API key
+}
+---FILE: tests.py
+import pytest
+from flask import Flask, request
+import unittest
+from app import app
+
+@pytest.fixture
+def test_app():
+    app = Flask(__name__)
+    app.config['TESTING'] = True
+    return app
+
+def test_get_tasks(test_app):
+    with test_app.test_request_context():
+        response = test_app.get('/tasks')
+        assert response.status_code == 200
+        assert isinstance(response.json, list)
+
+def test_get_task(test_app):
+    with test_app.test_request_context():
+        # Create a task first
+        test_app.post('/tasks', json={'title': 'Test Task', 'description': 'Test Description'})
+        task_id = 1  # Assuming the first task has ID 1
+        response = test_app.get(f'/tasks/{task_id}')
+        assert response.status_code == 200
+        assert response.json['title'] == 'Test Ta
